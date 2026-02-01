@@ -15,26 +15,26 @@ import (
 
 // schemas
 
-type Address struct {
-	ID      int64
-	address string
-	name    string
+type Todo struct {
+	ID    int64
+	title string
+	done  bool
 }
 
-func NewAddress(ID int64, address string, name string) *Address {
-	return &Address{
-		ID:      ID,
-		address: address,
-		name:    name,
+func NewTodo(ID int64, title string, done bool) *Todo {
+	return &Todo{
+		ID:    ID,
+		title: title,
+		done:  done,
 	}
 }
 
-func (v Address) GetAddress() string {
-	return v.address
+func (v Todo) GetTitle() string {
+	return v.title
 }
 
-func (v Address) GetName() string {
-	return v.name
+func (v Todo) GetDone() bool {
+	return v.done
 }
 
 // Core architecture components
@@ -269,8 +269,6 @@ func (h *BotxHandler) HandleError(ctx context.Context, err error, chatID int64, 
 
 func (h *BotxHandler) Validate(ctx context.Context, chatID int64, url *url.URL, validator string, input string) (*bot.ValidateResult, error) {
 	switch validator {
-	case "validateAddressOrName":
-		return h.formValidator.ValidateFormAddressAdd(ctx, chatID, url, input)
 	default:
 		return nil, errors.Wrapf(bot.ErrNotFound, "unknown validator: %s", validator)
 	}
@@ -279,15 +277,15 @@ func (h *BotxHandler) Validate(ctx context.Context, chatID int64, url *url.URL, 
 // code generated for pages
 
 var (
-	addressIDMatcher     = routepath.MustCompile("/address/{ID}")
-	addressDeleteMatcher = routepath.MustCompile("/address/{ID}/delete")
-	addressEditMatcher   = routepath.MustCompile("/address/{ID}/edit")
+	todoIDMatcher     = routepath.MustCompile("/todo/{ID}")
+	todoDeleteMatcher = routepath.MustCompile("/todo/{ID}/delete")
+	todoToggleMatcher = routepath.MustCompile("/todo/{ID}/toggle")
 )
 
 func (h *BotxHandler) onRoute(ctx context.Context, chatID int64, url *url.URL) error {
-	paramsAddressID, okAddressID := addressIDMatcher.Match(url.Path)
-	paramsAddressDelete, okAddressDelete := addressDeleteMatcher.Match(url.Path)
-	paramsAddressEdit, okAddressEdit := addressEditMatcher.Match(url.Path)
+	paramsTodoID, okTodoID := todoIDMatcher.Match(url.Path)
+	paramsTodoDelete, okTodoDelete := todoDeleteMatcher.Match(url.Path)
+	paramsTodoToggle, okTodoToggle := todoToggleMatcher.Match(url.Path)
 
 	switch {
 	case url.Path == "/":
@@ -302,57 +300,61 @@ func (h *BotxHandler) onRoute(ctx context.Context, chatID int64, url *url.URL) e
 		if err := h.renderer.pageRoot(ctx, chatID, state, params); err != nil {
 			return errors.Wrap(err, "failed to render page /")
 		}
-	case url.Path == "/address":
-		params, err := ParseParametersPageAddress(url)
+	case url.Path == "/i18n":
+		params, err := ParseParametersPageI18n(url)
 		if err != nil {
-			return errors.Wrap(err, "invalid parameters for page /address")
+			return errors.Wrap(err, "invalid parameters for page /i18n")
 		}
-		state, err := h.sp.ProvideAddressState(ctx, chatID, params)
+		state, err := h.sp.ProvideI18nState(ctx, chatID, params)
 		if err != nil {
-			return errors.Wrap(err, "failed to provide state for page /address")
+			return errors.Wrap(err, "failed to provide state for page /i18n")
 		}
-		if err := h.renderer.pageAddress(ctx, chatID, state, params); err != nil {
-			return errors.Wrap(err, "failed to render page /address")
+		if err := h.renderer.pageI18n(ctx, chatID, state, params); err != nil {
+			return errors.Wrap(err, "failed to render page /i18n")
 		}
-	case url.Path == "/address/add":
-		params, err := ParseParametersPageAddressAdd(url)
+	case url.Path == "/todo/add":
+		params, err := ParseParametersPageTodoAdd(url)
 		if err != nil {
-			return errors.Wrap(err, "invalid parameters for page /address/add")
+			return errors.Wrap(err, "invalid parameters for page /todo/add")
 		}
-		if err := h.renderer.formAddressAdd(ctx, chatID, url, params); err != nil {
-			return errors.Wrap(err, "failed to render form for page /address/add")
+		if err := h.renderer.formTodoAdd(ctx, chatID, url, params); err != nil {
+			return errors.Wrap(err, "failed to render form for page /todo/add")
 		}
-	case okAddressDelete:
-		params, err := ParseParametersPageAddressDelete(paramsAddressDelete)
+	case okTodoDelete:
+		params, err := ParseParametersPageTodoDelete(paramsTodoDelete)
 		if err != nil {
-			return errors.Wrap(err, "invalid parameters for page /address/{ID}/delete")
+			return errors.Wrap(err, "invalid parameters for page /todo/{ID}/delete")
 		}
-		state, err := h.sp.ProvideAddressDeleteState(ctx, chatID, params)
+		state, err := h.sp.ProvideTodoDeleteState(ctx, chatID, params)
 		if err != nil {
-			return errors.Wrap(err, "failed to provide state for page /address/{ID}/delete")
+			return errors.Wrap(err, "failed to provide state for page /todo/{ID}/delete")
 		}
-		if err := h.renderer.pageAddressDelete(ctx, chatID, state, params); err != nil {
-			return errors.Wrap(err, "failed to render page /address/{ID}/delete")
+		if err := h.renderer.pageTodoDelete(ctx, chatID, state, params); err != nil {
+			return errors.Wrap(err, "failed to render page /todo/{ID}/delete")
 		}
-	case okAddressEdit:
-		params, err := ParseParametersPageAddressEdit(url, paramsAddressEdit)
+	case okTodoToggle:
+		params, err := ParseParametersPageTodoToggle(paramsTodoToggle)
 		if err != nil {
-			return errors.Wrap(err, "invalid parameters for page /address/{ID}/edit")
+			return errors.Wrap(err, "invalid parameters for page /todo/{ID}/toggle")
 		}
-		if err := h.renderer.formAddressEdit(ctx, chatID, url, params); err != nil {
-			return errors.Wrap(err, "failed to render form for page /address/{ID}/edit")
-		}
-	case okAddressID:
-		params, err := ParseParametersPageAddressID(paramsAddressID)
+		state, err := h.sp.ProvideTodoToggleState(ctx, chatID, params)
 		if err != nil {
-			return errors.Wrap(err, "invalid parameters for page /address/{ID}")
+			return errors.Wrap(err, "failed to provide state for page /todo/{ID}/toggle")
 		}
-		state, err := h.sp.ProvideAddressIDState(ctx, chatID, params)
+		if err := h.renderer.pageTodoToggle(ctx, chatID, state, params); err != nil {
+			return errors.Wrap(err, "failed to render page /todo/{ID}/toggle")
+		}
+	case okTodoID:
+		params, err := ParseParametersPageTodoID(paramsTodoID)
 		if err != nil {
-			return errors.Wrap(err, "failed to provide state for page /address/{ID}")
+			return errors.Wrap(err, "invalid parameters for page /todo/{ID}")
 		}
-		if err := h.renderer.pageAddressID(ctx, chatID, state, params); err != nil {
-			return errors.Wrap(err, "failed to render page /address/{ID}")
+		state, err := h.sp.ProvideTodoIDState(ctx, chatID, params)
+		if err != nil {
+			return errors.Wrap(err, "failed to provide state for page /todo/{ID}")
+		}
+		if err := h.renderer.pageTodoID(ctx, chatID, state, params); err != nil {
+			return errors.Wrap(err, "failed to render page /todo/{ID}")
 		}
 	default:
 		return errors.Wrapf(bot.ErrNotFound, "unknown route: %s", url.String())
@@ -370,43 +372,25 @@ func (h *BotxHandler) onSubmit(ctx context.Context, chatID int64, url *url.URL) 
 		return errors.Wrap(err, "failed to unmarshal form values")
 	}
 
-	paramsAddressEdit, okAddressEdit := addressEditMatcher.Match(url.Path)
-
 	switch {
-	case url.Path == "/address/add":
-		params, err := ParseParametersPageAddressAdd(url)
+	case url.Path == "/todo/add":
+		params, err := ParseParametersPageTodoAdd(url)
 		if err != nil {
-			return errors.Wrap(err, "invalid parameters for form /address/add")
+			return errors.Wrap(err, "invalid parameters for form /todo/add")
 		}
-		form, err := unmarshalFormAddressAdd(values)
+		form, err := unmarshalFormTodoAdd(values)
 		if err != nil {
-			return errors.Wrap(err, "failed to unmarshal form for /address/add")
+			return errors.Wrap(err, "failed to unmarshal form for /todo/add")
 		}
-		state, err := h.sp.ProvideAddressAddState(ctx, chatID, form, params)
+		state, err := h.sp.ProvideTodoAddState(ctx, chatID, form, params)
 		if err != nil {
-			return errors.Wrap(err, "failed to provide state for form /address/add")
+			return errors.Wrap(err, "failed to provide state for form /todo/add")
 		}
-		if err := h.renderer.pageAddressAdd(ctx, chatID, state, params); err != nil {
-			return errors.Wrap(err, "failed to render page for form /address/add")
-		}
-	case okAddressEdit:
-		params, err := ParseParametersPageAddressEdit(url, paramsAddressEdit)
-		if err != nil {
-			return errors.Wrap(err, "invalid parameters for form /address/{ID}/edit")
-		}
-		form, err := unmarshalFormAddressEdit(values)
-		if err != nil {
-			return errors.Wrap(err, "failed to unmarshal form for /address/{ID}/edit")
-		}
-		state, err := h.sp.ProvideAddressEditState(ctx, chatID, form, params)
-		if err != nil {
-			return errors.Wrap(err, "failed to provide state for form /address/{ID}/edit")
-		}
-		if err := h.renderer.pageAddressEdit(ctx, chatID, state, params); err != nil {
-			return errors.Wrap(err, "failed to render page for form /address/{ID}/edit")
+		if err := h.renderer.pageTodoAdd(ctx, chatID, state, params); err != nil {
+			return errors.Wrap(err, "failed to render page for form /todo/add")
 		}
 	default:
-		return errors.Wrapf(bot.ErrNotFound, "unknown form address: %s", url.Path)
+		return errors.Wrapf(bot.ErrNotFound, "unknown form todo: %s", url.Path)
 	}
 	return nil
 }
@@ -414,144 +398,178 @@ func (h *BotxHandler) onSubmit(ctx context.Context, chatID int64, url *url.URL) 
 // url to params
 
 func ParseParametersPageRoot(url *url.URL) (*ParametersPageRoot, error) {
-	return &ParametersPageRoot{}, nil
-}
-
-func ParseParametersPageAddress(url *url.URL) (*ParametersPageAddress, error) {
-	column, err := parseOptionalIntQuery(url, "column", defaultAddressColumns)
+	column, err := parseOptionalIntQuery(url, "column", defaultRootColumns)
 	if err != nil {
 		return nil, errors.Wrapf(bot.ErrBadRequest, "invalid column parameter: %s", err.Error())
 	}
-	page, err := parseOptionalIntQuery(url, "page", defaultAddressPage)
+	page, err := parseOptionalIntQuery(url, "page", defaultRootPage)
 	if err != nil {
 		return nil, errors.Wrapf(bot.ErrBadRequest, "invalid page parameter: %s", err.Error())
 	}
-	row, err := parseOptionalIntQuery(url, "row", defaultAddressRows)
+	row, err := parseOptionalIntQuery(url, "row", defaultRootRows)
 	if err != nil {
 		return nil, errors.Wrapf(bot.ErrBadRequest, "invalid row parameter: %s", err.Error())
 	}
-	return &ParametersPageAddress{
+	return &ParametersPageRoot{
 		column: column,
 		page:   page,
 		row:    row,
 	}, nil
 }
 
-func ParseParametersPageAddressAdd(url *url.URL) (*ParametersPageAddressAdd, error) {
-	return &ParametersPageAddressAdd{}, nil
+func ParseParametersPageI18n(url *url.URL) (*ParametersPageI18n, error) {
+	return &ParametersPageI18n{}, nil
 }
 
-func ParseParametersPageAddressID(params routepath.Params) (*ParametersPageAddressID, error) {
+func ParseParametersPageTodoAdd(url *url.URL) (*ParametersPageTodoAdd, error) {
+	return &ParametersPageTodoAdd{}, nil
+}
+
+func ParseParametersPageTodoID(params routepath.Params) (*ParametersPageTodoID, error) {
 	id, err := parseParamInt64(params, "ID")
 	if err != nil {
 		return nil, errors.Wrapf(bot.ErrBadRequest, "invalid id parameter: %s", err.Error())
 	}
-	return &ParametersPageAddressID{
+	return &ParametersPageTodoID{
 		ID: id,
 	}, nil
 }
 
-func ParseParametersPageAddressDelete(params routepath.Params) (*ParametersPageAddressDelete, error) {
+func ParseParametersPageTodoDelete(params routepath.Params) (*ParametersPageTodoDelete, error) {
 	id, err := parseParamInt64(params, "ID")
 	if err != nil {
 		return nil, errors.Wrapf(bot.ErrBadRequest, "invalid id parameter: %s", err.Error())
 	}
-	return &ParametersPageAddressDelete{
+	return &ParametersPageTodoDelete{
 		ID: id,
 	}, nil
 }
 
-func ParseParametersPageAddressEdit(url *url.URL, params routepath.Params) (*ParametersPageAddressEdit, error) {
+func ParseParametersPageTodoToggle(params routepath.Params) (*ParametersPageTodoToggle, error) {
 	id, err := parseParamInt64(params, "ID")
 	if err != nil {
 		return nil, errors.Wrapf(bot.ErrBadRequest, "invalid id parameter: %s", err.Error())
 	}
-	field := url.Query().Get("field")
-	if field == "" {
-		return nil, errors.Wrap(bot.ErrBadRequest, "missing field parameter")
-	}
-	return &ParametersPageAddressEdit{
-		ID:    id,
-		field: field,
+	return &ParametersPageTodoToggle{
+		ID: id,
 	}, nil
 }
 
 // forms
 
-type FormAddressAdd struct {
-	address string
+type FormTodoAdd struct {
+	title string
 }
 
-func (f *FormAddressAdd) GetAddress() string {
-	return f.address
+func (f *FormTodoAdd) GetTitle() string {
+	return f.title
 }
 
-func unmarshalFormAddressAdd(values bot.FormValues) (*FormAddressAdd, error) {
-	address, ok := values["address"]
+func unmarshalFormTodoAdd(values bot.FormValues) (*FormTodoAdd, error) {
+	title, ok := values["title"]
 	if !ok {
-		return nil, errors.Wrap(bot.ErrBadRequest, "address is required")
+		return nil, errors.Wrap(bot.ErrBadRequest, "title is required")
 	}
-	return &FormAddressAdd{
-		address: address,
-	}, nil
-}
-
-type FormAddressEdit struct {
-	value string
-}
-
-func (f *FormAddressEdit) GetValue() string {
-	return f.value
-}
-
-func unmarshalFormAddressEdit(values bot.FormValues) (*FormAddressEdit, error) {
-	value, ok := values["value"]
-	if !ok {
-		return nil, errors.Wrap(bot.ErrBadRequest, "value is required")
-	}
-	return &FormAddressEdit{
-		value: value,
+	return &FormTodoAdd{
+		title: title,
 	}, nil
 }
 
 // FormValidator
 
 type FormValidator interface {
-	ValidateFormAddressAdd(ctx context.Context, chatID int64, url *url.URL, input string) (*bot.ValidateResult, error)
 }
 
 // StateProvider provides state views.
 type StateProvider interface {
 	ProvideRootState(ctx context.Context, chatID int64, parameters *ParametersPageRoot) (*StatePageRoot, error)
-	ProvideAddressState(ctx context.Context, chatID int64, parameters *ParametersPageAddress) (*StatePageAddress, error)
-	ProvideAddressAddState(ctx context.Context, chatID int64, form *FormAddressAdd, parameters *ParametersPageAddressAdd) (*StatePageAddressAdd, error)
-	ProvideAddressIDState(ctx context.Context, chatID int64, parameters *ParametersPageAddressID) (*StatePageAddressID, error)
-	ProvideAddressDeleteState(ctx context.Context, chatID int64, parameters *ParametersPageAddressDelete) (*StatePageAddressDelete, error)
-	ProvideAddressEditState(ctx context.Context, chatID int64, form *FormAddressEdit, parameters *ParametersPageAddressEdit) (*StatePageAddressEdit, error)
+	ProvideI18nState(ctx context.Context, chatID int64, parameters *ParametersPageI18n) (*StatePageI18n, error)
+	ProvideTodoAddState(ctx context.Context, chatID int64, form *FormTodoAdd, parameters *ParametersPageTodoAdd) (*StatePageTodoAdd, error)
+	ProvideTodoIDState(ctx context.Context, chatID int64, parameters *ParametersPageTodoID) (*StatePageTodoID, error)
+	ProvideTodoDeleteState(ctx context.Context, chatID int64, parameters *ParametersPageTodoDelete) (*StatePageTodoDelete, error)
+	ProvideTodoToggleState(ctx context.Context, chatID int64, parameters *ParametersPageTodoToggle) (*StatePageTodoToggle, error)
 }
 type PageRenderer struct {
 	b *bot.Bot
 }
 
 type ParametersPageRoot struct {
+	column int
+	page   int
+	row    int
+}
+
+func (p *ParametersPageRoot) GetColumn() int {
+	return p.column
+}
+
+func (p *ParametersPageRoot) GetPage() int {
+	return p.page
+}
+
+func (p *ParametersPageRoot) GetRow() int {
+	return p.row
 }
 
 type StatePageRoot struct {
+	items []Todo
+	total int
+}
+
+func NewStatePageRoot(items []Todo, total int) *StatePageRoot {
+	return &StatePageRoot{
+		items: items,
+		total: total,
+	}
+}
+
+func (s *StatePageRoot) GetItems() []Todo {
+	return s.items
+}
+
+func (s *StatePageRoot) GetTotal() int {
+	return s.total
 }
 
 func (p *PageRenderer) pageRoot(ctx context.Context, chatID int64, state *StatePageRoot, parameters *ParametersPageRoot) error {
 	if err := p.b.SendMessage(ctx, chatID, &bot.Message{
-		Text: "欢迎使用地址管理机器人！请选择下方按钮进行操作。",
+		Text: fmt.Sprintf("%v\n%v\n%v\n", cond(len(state.GetItems()) == 0, i18n(ctx, chatID, "content.todo.empty"), ""), forEach(
+			state.GetItems(),
+			func(index int, item Todo) string {
+				return fmt.Sprintf(
+					"%d. %s<code>%s</code>\n",
+					index+1,
+					cond(item.GetDone(), "[x] ", "[ ] "),
+					item.GetTitle(),
+				)
+			}), cond(len(state.GetItems()) == 0, "", i18n(ctx, chatID, "content.todo.select"))),
+		ParseMode: "HTML",
 		ButtonGrid: appendButtonGrids(
+			pagination(
+				parameters.GetColumn(),
+				parameters.GetRow(),
+				state.GetTotal(),
+				parameters.GetPage(),
+				state.GetItems(),
+				func(item Todo) bot.Button {
+					return bot.Button{
+						Label:        fmt.Sprintf("%v", cond(item.GetDone(), "[x] "+item.GetTitle(), "[ ] "+item.GetTitle())),
+						CallbackData: bot.CallbackData(fmt.Sprintf("route:/todo/%v", item.ID)),
+					}
+				},
+				fmt.Sprintf("%v", i18n(ctx, chatID, "content.todo.prev")),
+				fmt.Sprintf("%v", i18n(ctx, chatID, "content.todo.next")),
+			),
 			[][]bot.Button{
 				{
-					{Label: "管理地址", CallbackData: bot.CallbackData("route:/address")},
+					{Label: fmt.Sprintf("%v", i18n(ctx, chatID, "content.todo.add_button")), CallbackData: bot.CallbackData("route:/todo/add")},
+					{Label: fmt.Sprintf("%v", i18n(ctx, chatID, "content.nav.i18n")), CallbackData: bot.CallbackData("route:/i18n")},
 				},
 			},
 			[][]bot.Button{
 				{
-					{Label: "返回", CallbackData: bot.CallbackData("route:back")},
-					{Label: "返回主页", CallbackData: bot.CallbackData("route:/")},
+					{Label: fmt.Sprintf("%v", i18n(ctx, chatID, "content.nav.back")), CallbackData: bot.CallbackData("route:back")},
+					{Label: fmt.Sprintf("%v", i18n(ctx, chatID, "content.nav.home")), CallbackData: bot.CallbackData("route:/")},
 				},
 			},
 		),
@@ -561,371 +579,275 @@ func (p *PageRenderer) pageRoot(ctx context.Context, chatID int64, state *StateP
 	return nil
 }
 
-type ParametersPageAddress struct {
-	column int
-	page   int
-	row    int
+type ParametersPageI18n struct {
 }
 
-func (p *ParametersPageAddress) GetColumn() int {
-	return p.column
+type StatePageI18n struct {
 }
 
-func (p *ParametersPageAddress) GetPage() int {
-	return p.page
-}
-
-func (p *ParametersPageAddress) GetRow() int {
-	return p.row
-}
-
-type StatePageAddress struct {
-	items []Address
-	total int
-}
-
-func NewStatePageAddress(items []Address, total int) *StatePageAddress {
-	return &StatePageAddress{
-		items: items,
-		total: total,
-	}
-}
-
-func (s *StatePageAddress) GetItems() []Address {
-	return s.items
-}
-
-func (s *StatePageAddress) GetTotal() int {
-	return s.total
-}
-
-func (p *PageRenderer) pageAddress(ctx context.Context, chatID int64, state *StatePageAddress, parameters *ParametersPageAddress) error {
+func (p *PageRenderer) pageI18n(ctx context.Context, chatID int64, state *StatePageI18n, parameters *ParametersPageI18n) error {
 	if err := p.b.SendMessage(ctx, chatID, &bot.Message{
-		Text: fmt.Sprintf("%v\n%v\n%v\n", cond(len(state.GetItems()) == 0, "暂无地址，请添加地址", ""), forEach(
-			state.GetItems(),
-			func(index int, item Address) string {
-				return fmt.Sprintf(
-					"%d. %s<code>%s</code>\n",
-					index+1,
-					cond(item.GetName() == "", "", item.GetName()+" "),
-					item.GetAddress(),
-				)
-			}), cond(len(state.GetItems()) == 0, "", "请点击序号对应的按钮对地址进行操作")),
-		ParseMode: "HTML",
+		Text: fmt.Sprintf("%v", i18n(ctx, chatID, "content.i18n.title")),
 		ButtonGrid: appendButtonGrids(
-			pagination(
-				parameters.GetColumn(),
-				parameters.GetRow(),
-				state.GetTotal(),
-				parameters.GetPage(),
-				state.GetItems(),
-				func(item Address) bot.Button {
-					return bot.Button{
-						Label:        fmt.Sprintf("%v", cond(item.GetName() == "", item.GetAddress(), item.GetName())),
-						CallbackData: bot.CallbackData(fmt.Sprintf("route:/address/%v", item.ID)),
-					}
-				},
-				"上一页",
-				"下一页",
-			),
 			[][]bot.Button{
 				{
-					{Label: "添加新地址", CallbackData: bot.CallbackData("route:/address/add")},
+					{Label: fmt.Sprintf("%v", i18n(ctx, chatID, "content.i18n.zh")), CallbackData: bot.CallbackData("lang:zh-hans")},
+					{Label: fmt.Sprintf("%v", i18n(ctx, chatID, "content.i18n.en")), CallbackData: bot.CallbackData("lang:en")},
+					{Label: fmt.Sprintf("%v", i18n(ctx, chatID, "content.i18n.es")), CallbackData: bot.CallbackData("lang:es")},
 				},
 			},
 			[][]bot.Button{
 				{
-					{Label: "返回", CallbackData: bot.CallbackData("route:back")},
-					{Label: "返回主页", CallbackData: bot.CallbackData("route:/")},
+					{Label: fmt.Sprintf("%v", i18n(ctx, chatID, "content.nav.back")), CallbackData: bot.CallbackData("route:back")},
+					{Label: fmt.Sprintf("%v", i18n(ctx, chatID, "content.nav.home")), CallbackData: bot.CallbackData("route:/")},
 				},
 			},
 		),
 	}); err != nil {
-		return errors.Wrap(err, "failed to send page view message pageAddress")
+		return errors.Wrap(err, "failed to send page view message pageI18n")
 	}
 	return nil
 }
 
-type ParametersPageAddressAdd struct {
+type ParametersPageTodoAdd struct {
 }
 
-type StatePageAddressAdd struct {
+type StatePageTodoAdd struct {
 	success bool
 	errMsg  string
 }
 
-func NewStatePageAddressAdd(success bool, errMsg string) *StatePageAddressAdd {
-	return &StatePageAddressAdd{
+func NewStatePageTodoAdd(success bool, errMsg string) *StatePageTodoAdd {
+	return &StatePageTodoAdd{
 		success: success,
 		errMsg:  errMsg,
 	}
 }
 
-func (s *StatePageAddressAdd) GetSuccess() bool {
+func (s *StatePageTodoAdd) GetSuccess() bool {
 	return s.success
 }
 
-func (s *StatePageAddressAdd) GetError() string {
+func (s *StatePageTodoAdd) GetError() string {
 	return s.errMsg
 }
 
-func (p *PageRenderer) pageAddressAdd(ctx context.Context, chatID int64, state *StatePageAddressAdd, parameters *ParametersPageAddressAdd) error {
+func (p *PageRenderer) pageTodoAdd(ctx context.Context, chatID int64, state *StatePageTodoAdd, parameters *ParametersPageTodoAdd) error {
 	if err := p.b.SendMessage(ctx, chatID, &bot.Message{
 		Text: fmt.Sprintf("%v\n", cond(
 			state.GetSuccess(),
-			"地址添加成功！点击下方按钮返回地址列表",
-			fmt.Sprintf("地址添加失败: %s", state.GetError()),
+			i18n(ctx, chatID, "content.todo.add.success"),
+			fmt.Sprintf(i18n(ctx, chatID, "content.todo.add.fail"), state.GetError()),
 		)),
 		ButtonGrid: [][]bot.Button{
 			{
-				{Label: "返回", CallbackData: bot.CallbackData("route:back")},
-				{Label: "返回主页", CallbackData: bot.CallbackData("route:/")},
+				{Label: fmt.Sprintf("%v", i18n(ctx, chatID, "content.nav.back")), CallbackData: bot.CallbackData("route:back")},
+				{Label: fmt.Sprintf("%v", i18n(ctx, chatID, "content.nav.home")), CallbackData: bot.CallbackData("route:/")},
 			},
 		},
 	}); err != nil {
-		return errors.Wrap(err, "failed to send page view message pageAddressAdd")
+		return errors.Wrap(err, "failed to send page view message pageTodoAdd")
 	}
 	return nil
 }
 
-func (p *PageRenderer) formAddressAdd(ctx context.Context, chatID int64, url *url.URL, parameters *ParametersPageAddressAdd) error {
+func (p *PageRenderer) formTodoAdd(ctx context.Context, chatID int64, url *url.URL, parameters *ParametersPageTodoAdd) error {
 	form := &bot.Form{
 		URL: url,
 		Idx: 0,
 		Fields: []bot.FormField{
 			{
-				ID:    "address",
-				Label: "地址",
+				ID:    "title",
+				Label: fmt.Sprintf("%v", i18n(ctx, chatID, "content.todo.add.title_label")),
 				Input: &bot.FormFieldInput{
 					Schema: &bot.FormSchema{
 						Type:   "string",
 						Format: "",
 					},
-					Tip: "请输入地址，如果需要备注请用空格分隔。例如:\nTxxxxxxxx\nTxxxxxxxx 备注\n",
+					Tip: fmt.Sprintf("%v", i18n(ctx, chatID, "content.todo.add.title_tip")),
 				},
-				Validator: ptr("validateAddressOrName"),
 			},
 		},
 	}
 	if err := p.b.SendForm(ctx, chatID, form); err != nil {
-		return errors.Wrap(err, "failed to send formAddressAdd")
+		return errors.Wrap(err, "failed to send formTodoAdd")
 	}
 	return nil
 }
 
-type ParametersPageAddressID struct {
+type ParametersPageTodoID struct {
 	ID int64
 }
 
-func (p *ParametersPageAddressID) GetID() int64 {
+func (p *ParametersPageTodoID) GetID() int64 {
 	return p.ID
 }
 
-type StatePageAddressID struct {
-	address Address
+type StatePageTodoID struct {
+	todo Todo
 }
 
-func NewStatePageAddressID(address Address) *StatePageAddressID {
-	return &StatePageAddressID{
-		address: address,
+func NewStatePageTodoID(todo Todo) *StatePageTodoID {
+	return &StatePageTodoID{
+		todo: todo,
 	}
 }
 
-func (s *StatePageAddressID) GetID() int64 {
-	return s.address.ID
+func (s *StatePageTodoID) GetID() int64 {
+	return s.todo.ID
 }
 
-func (s *StatePageAddressID) GetAddress() string {
-	return s.address.GetAddress()
+func (s *StatePageTodoID) GetTitle() string {
+	return s.todo.GetTitle()
 }
 
-func (s *StatePageAddressID) GetName() string {
-	return s.address.GetName()
+func (s *StatePageTodoID) GetDone() bool {
+	return s.todo.GetDone()
 }
 
-func (p *PageRenderer) pageAddressID(ctx context.Context, chatID int64, state *StatePageAddressID, parameters *ParametersPageAddressID) error {
+func (p *PageRenderer) pageTodoID(ctx context.Context, chatID int64, state *StatePageTodoID, parameters *ParametersPageTodoID) error {
 	if err := p.b.SendMessage(ctx, chatID, &bot.Message{
-		Text:      fmt.Sprintf("地址: %v\n备注: %v\n\n请点击下列按钮进行操作\n", state.GetAddress(), state.GetName()),
+		Text:      fmt.Sprintf("%v<code>%v</code>\n%v%v\n", i18n(ctx, chatID, "content.todo.detail.title_prefix"), state.GetTitle(), i18n(ctx, chatID, "content.todo.detail.status_prefix"), cond(state.GetDone(), i18n(ctx, chatID, "content.todo.detail.status_done"), i18n(ctx, chatID, "content.todo.detail.status_open"))),
 		ParseMode: "HTML",
 		ButtonGrid: appendButtonGrids(
 			[][]bot.Button{
 				{
-					{Label: "返回主页", CallbackData: bot.CallbackData("route:/")},
-					{Label: "删除地址", CallbackData: bot.CallbackData(fmt.Sprintf("route:/address/%v/delete", parameters.GetID()))},
-					{Label: "编辑备注", CallbackData: bot.CallbackData(fmt.Sprintf("route:/address/%v/edit?field=name", parameters.GetID()))},
-					{Label: "编辑地址", CallbackData: bot.CallbackData(fmt.Sprintf("route:/address/%v/edit?field=address", parameters.GetID()))},
+					{Label: fmt.Sprintf("%v", i18n(ctx, chatID, "content.todo.detail.toggle_button")), CallbackData: bot.CallbackData(fmt.Sprintf("route:/todo/%v/toggle", parameters.GetID()))},
+					{Label: fmt.Sprintf("%v", i18n(ctx, chatID, "content.todo.detail.delete_button")), CallbackData: bot.CallbackData(fmt.Sprintf("route:/todo/%v/delete", parameters.GetID()))},
+					{Label: fmt.Sprintf("%v", i18n(ctx, chatID, "content.todo.detail.back_list")), CallbackData: bot.CallbackData("route:/")},
 				},
 			},
 			[][]bot.Button{
 				{
-					{Label: "返回", CallbackData: bot.CallbackData("route:back")},
-					{Label: "返回主页", CallbackData: bot.CallbackData("route:/")},
+					{Label: fmt.Sprintf("%v", i18n(ctx, chatID, "content.nav.back")), CallbackData: bot.CallbackData("route:back")},
+					{Label: fmt.Sprintf("%v", i18n(ctx, chatID, "content.nav.home")), CallbackData: bot.CallbackData("route:/")},
 				},
 			},
 		),
 	}); err != nil {
-		return errors.Wrap(err, "failed to send page view message pageAddressID")
+		return errors.Wrap(err, "failed to send page view message pageTodoID")
 	}
 	return nil
 }
 
-type ParametersPageAddressDelete struct {
+type ParametersPageTodoDelete struct {
 	ID int64
 }
 
-func (p *ParametersPageAddressDelete) GetID() int64 {
+func (p *ParametersPageTodoDelete) GetID() int64 {
 	return p.ID
 }
 
-type StatePageAddressDelete struct {
+type StatePageTodoDelete struct {
 	success bool
 	errMsg  string
 }
 
-func NewStatePageAddressDelete(success bool, errMsg string) *StatePageAddressDelete {
-	return &StatePageAddressDelete{
+func NewStatePageTodoDelete(success bool, errMsg string) *StatePageTodoDelete {
+	return &StatePageTodoDelete{
 		success: success,
 		errMsg:  errMsg,
 	}
 }
 
-func (s *StatePageAddressDelete) GetSuccess() bool {
+func (s *StatePageTodoDelete) GetSuccess() bool {
 	return s.success
 }
 
-func (s *StatePageAddressDelete) GetError() string {
+func (s *StatePageTodoDelete) GetError() string {
 	return s.errMsg
 }
 
-func (p *PageRenderer) pageAddressDelete(ctx context.Context, chatID int64, state *StatePageAddressDelete, parameters *ParametersPageAddressDelete) error {
+func (p *PageRenderer) pageTodoDelete(ctx context.Context, chatID int64, state *StatePageTodoDelete, parameters *ParametersPageTodoDelete) error {
 	if err := p.b.SendMessage(ctx, chatID, &bot.Message{
 		Text: fmt.Sprintf("%v\n", cond(
 			state.GetSuccess(),
-			"地址删除成功！点击下方按钮返回地址列表",
-			fmt.Sprintf("地址删除失败: %s", state.GetError()),
+			i18n(ctx, chatID, "content.todo.delete.success"),
+			fmt.Sprintf(i18n(ctx, chatID, "content.todo.delete.fail"), state.GetError()),
 		)),
 		ButtonGrid: appendButtonGrids(
 			[][]bot.Button{
 				{
-					{Label: "返回地址列表", CallbackData: bot.CallbackData("route:/address")},
-					{Label: "返回地址详情", CallbackData: bot.CallbackData(fmt.Sprintf("route:/address/%v", parameters.GetID()))},
+					{Label: fmt.Sprintf("%v", i18n(ctx, chatID, "content.todo.detail.back_list")), CallbackData: bot.CallbackData("route:/")},
 				},
 			},
 			[][]bot.Button{
 				{
-					{Label: "返回", CallbackData: bot.CallbackData("route:back")},
-					{Label: "返回主页", CallbackData: bot.CallbackData("route:/")},
+					{Label: fmt.Sprintf("%v", i18n(ctx, chatID, "content.nav.back")), CallbackData: bot.CallbackData("route:back")},
+					{Label: fmt.Sprintf("%v", i18n(ctx, chatID, "content.nav.home")), CallbackData: bot.CallbackData("route:/")},
 				},
 			},
 		),
 	}); err != nil {
-		return errors.Wrap(err, "failed to send page view message pageAddressDelete")
+		return errors.Wrap(err, "failed to send page view message pageTodoDelete")
 	}
 	return nil
 }
 
-type ParametersPageAddressEdit struct {
-	ID    int64
-	field string
+type ParametersPageTodoToggle struct {
+	ID int64
 }
 
-func (p *ParametersPageAddressEdit) GetID() int64 {
+func (p *ParametersPageTodoToggle) GetID() int64 {
 	return p.ID
 }
 
-func (p *ParametersPageAddressEdit) GetField() string {
-	return p.field
-}
-
-type StatePageAddressEdit struct {
+type StatePageTodoToggle struct {
 	success bool
 	errMsg  string
+	done    bool
 }
 
-func NewStatePageAddressEdit(success bool, errMsg string) *StatePageAddressEdit {
-	return &StatePageAddressEdit{
+func NewStatePageTodoToggle(success bool, errMsg string, done bool) *StatePageTodoToggle {
+	return &StatePageTodoToggle{
 		success: success,
 		errMsg:  errMsg,
+		done:    done,
 	}
 }
 
-func (s *StatePageAddressEdit) GetSuccess() bool {
+func (s *StatePageTodoToggle) GetSuccess() bool {
 	return s.success
 }
 
-func (s *StatePageAddressEdit) GetError() string {
+func (s *StatePageTodoToggle) GetError() string {
 	return s.errMsg
 }
 
-func (p *PageRenderer) pageAddressEdit(ctx context.Context, chatID int64, state *StatePageAddressEdit, parameters *ParametersPageAddressEdit) error {
+func (s *StatePageTodoToggle) GetDone() bool {
+	return s.done
+}
+
+func (p *PageRenderer) pageTodoToggle(ctx context.Context, chatID int64, state *StatePageTodoToggle, parameters *ParametersPageTodoToggle) error {
 	if err := p.b.SendMessage(ctx, chatID, &bot.Message{
 		Text: fmt.Sprintf("%v\n", cond(
 			state.GetSuccess(),
-			"地址修改成功！点击下方按钮返回地址详情",
-			fmt.Sprintf("地址修改失败: %s", state.GetError()),
+			cond(state.GetDone(), i18n(ctx, chatID, "content.todo.toggle.done"), i18n(ctx, chatID, "content.todo.toggle.open")),
+			fmt.Sprintf(i18n(ctx, chatID, "content.todo.toggle.fail"), state.GetError()),
 		)),
 		ButtonGrid: appendButtonGrids(
 			[][]bot.Button{
 				{
-					{Label: "返回地址详情", CallbackData: bot.CallbackData(fmt.Sprintf("route:/address/%v", parameters.GetID()))},
-					{Label: "返回地址列表", CallbackData: bot.CallbackData("route:/address")},
-					{Label: "重新编辑", CallbackData: bot.CallbackData(fmt.Sprintf("route:/address/%v/edit?field=%v", parameters.GetID(), parameters.GetField()))},
+					{Label: fmt.Sprintf("%v", i18n(ctx, chatID, "content.todo.toggle.back_todo")), CallbackData: bot.CallbackData(fmt.Sprintf("route:/todo/%v", parameters.GetID()))},
+					{Label: fmt.Sprintf("%v", i18n(ctx, chatID, "content.todo.detail.back_list")), CallbackData: bot.CallbackData("route:/")},
 				},
 			},
 			[][]bot.Button{
 				{
-					{Label: "返回", CallbackData: bot.CallbackData("route:back")},
-					{Label: "返回主页", CallbackData: bot.CallbackData("route:/")},
+					{Label: fmt.Sprintf("%v", i18n(ctx, chatID, "content.nav.back")), CallbackData: bot.CallbackData("route:back")},
+					{Label: fmt.Sprintf("%v", i18n(ctx, chatID, "content.nav.home")), CallbackData: bot.CallbackData("route:/")},
 				},
 			},
 		),
 	}); err != nil {
-		return errors.Wrap(err, "failed to send page view message pageAddressEdit")
-	}
-	return nil
-}
-
-func (p *PageRenderer) formAddressEdit(ctx context.Context, chatID int64, url *url.URL, parameters *ParametersPageAddressEdit) error {
-	form := &bot.Form{
-		URL: url,
-		Idx: 0,
-		Fields: []bot.FormField{
-			{
-				ID:    "value",
-				Label: "内容",
-				Input: &bot.FormFieldInput{
-					Schema: &bot.FormSchema{
-						Type:   "string",
-						Format: "",
-					},
-					Tip: fmt.Sprintf("%v", cond(parameters.GetField() == "name", "请输入新的备注名称", "请输入新的地址")),
-				},
-			},
-		},
-	}
-	if err := p.b.SendForm(ctx, chatID, form); err != nil {
-		return errors.Wrap(err, "failed to send formAddressEdit")
+		return errors.Wrap(err, "failed to send page view message pageTodoToggle")
 	}
 	return nil
 }
 
 func (p *PageRenderer) pageError(ctx context.Context, chatID int64, err error) error {
 	if err := p.b.SendMessage(ctx, chatID, &bot.Message{
-		Text: fmt.Sprintf("错误信息: %v", err.Error()),
-		ButtonGrid: appendButtonGrids(
-			[][]bot.Button{
-				{
-					{Label: "返回上一页", CallbackData: bot.CallbackData("route:back")},
-					{Label: "返回主页", CallbackData: bot.CallbackData("route:/")},
-				},
-			},
-			[][]bot.Button{
-				{
-					{Label: "返回", CallbackData: bot.CallbackData("route:back")},
-					{Label: "返回主页", CallbackData: bot.CallbackData("route:/")},
-				},
-			},
-		),
+		Text: fmt.Sprintf("%s", err.Error()),
 	}); err != nil {
 		return errors.Wrap(err, "failed to send page view message pageError")
 	}
@@ -955,7 +877,201 @@ func forEach[T any](slice []T, fn func(index int, item T) string) string {
 	return sb.String()
 }
 
-var navbar = []bot.Button{{Label: "返回", CallbackData: bot.CallbackData("route:back")}, {Label: "返回主页", CallbackData: bot.CallbackData("route:/")}}
+const i18nDefault = "en"
+
+var i18nEntries = map[string]map[string]string{
+	"content.i18n.en": {
+		"en":      "English",
+		"es":      "English",
+		"zh-hans": "English",
+	},
+	"content.i18n.es": {
+		"en":      "espanol",
+		"es":      "espanol",
+		"zh-hans": "espanol",
+	},
+	"content.i18n.title": {
+		"en":      "Choose a language",
+		"es":      "Elige un idioma",
+		"zh-hans": "请选择语言",
+	},
+	"content.i18n.zh": {
+		"en":      "中文",
+		"es":      "中文",
+		"zh-hans": "中文",
+	},
+	"content.nav.back": {
+		"en":      "⬅️ Back",
+		"es":      "⬅️ Atras",
+		"zh-hans": "⬅️ 返回",
+	},
+	"content.nav.home": {
+		"en":      "🏠 Home",
+		"es":      "🏠 Inicio",
+		"zh-hans": "🏠 主页",
+	},
+	"content.nav.i18n": {
+		"en":      "🌐 Language",
+		"es":      "🌐 Idioma",
+		"zh-hans": "🌐 语言",
+	},
+	"content.todo.add.fail": {
+		"en":      "Failed to add todo: %s ❌",
+		"es":      "No se pudo agregar la tarea: %s ❌",
+		"zh-hans": "添加待办失败: %s ❌",
+	},
+	"content.todo.add.success": {
+		"en":      "Todo added. Use the buttons to go back. ✅",
+		"es":      "Tarea agregada. Usa los botones para volver. ✅",
+		"zh-hans": "待办已添加。使用按钮返回。✅",
+	},
+	"content.todo.add.title_label": {
+		"en":      "Title",
+		"es":      "Titulo",
+		"zh-hans": "标题",
+	},
+	"content.todo.add.title_tip": {
+		"en":      "Enter a short todo title.",
+		"es":      "Ingresa un titulo corto.",
+		"zh-hans": "请输入简短的待办标题。",
+	},
+	"content.todo.add_button": {
+		"en":      "➕ Add Todo",
+		"es":      "➕ Agregar tarea",
+		"zh-hans": "➕ 添加待办",
+	},
+	"content.todo.delete.fail": {
+		"en":      "Failed to delete todo: %s ❌",
+		"es":      "No se pudo eliminar la tarea: %s ❌",
+		"zh-hans": "删除待办失败: %s ❌",
+	},
+	"content.todo.delete.success": {
+		"en":      "Todo deleted. 🧹",
+		"es":      "Tarea eliminada. 🧹",
+		"zh-hans": "待办已删除。🧹",
+	},
+	"content.todo.detail.back_list": {
+		"en":      "📋 Back to List",
+		"es":      "📋 Volver a la lista",
+		"zh-hans": "📋 返回列表",
+	},
+	"content.todo.detail.delete_button": {
+		"en":      "🗑️ Delete",
+		"es":      "🗑️ Eliminar",
+		"zh-hans": "🗑️ 删除",
+	},
+	"content.todo.detail.status_done": {
+		"en":      "done ✅",
+		"es":      "completada ✅",
+		"zh-hans": "已完成 ✅",
+	},
+	"content.todo.detail.status_open": {
+		"en":      "open ⏳",
+		"es":      "pendiente ⏳",
+		"zh-hans": "未完成 ⏳",
+	},
+	"content.todo.detail.status_prefix": {
+		"en":      "Status: ",
+		"es":      "Estado: ",
+		"zh-hans": "状态: ",
+	},
+	"content.todo.detail.title_prefix": {
+		"en":      "Title: ",
+		"es":      "Titulo: ",
+		"zh-hans": "标题: ",
+	},
+	"content.todo.detail.toggle_button": {
+		"en":      "✅ Toggle Done",
+		"es":      "✅ Alternar estado",
+		"zh-hans": "✅ 切换完成状态",
+	},
+	"content.todo.empty": {
+		"en":      "No todos yet. Add one below. ✨",
+		"es":      "No hay tareas aun. Agrega una abajo. ✨",
+		"zh-hans": "暂无待办事项，添加一个吧。✨",
+	},
+	"content.todo.next": {
+		"en":      "Next ➡️",
+		"es":      "Siguiente ➡️",
+		"zh-hans": "下一页 ➡️",
+	},
+	"content.todo.prev": {
+		"en":      "⬅️ Prev",
+		"es":      "⬅️ Anterior",
+		"zh-hans": "⬅️ 上一页",
+	},
+	"content.todo.select": {
+		"en":      "Select a todo to view details. 👇",
+		"es":      "Selecciona una tarea para ver detalles. 👇",
+		"zh-hans": "选择一个待办查看详情。👇",
+	},
+	"content.todo.toggle.back_todo": {
+		"en":      "📝 Back to Todo",
+		"es":      "📝 Volver a la tarea",
+		"zh-hans": "📝 返回待办",
+	},
+	"content.todo.toggle.done": {
+		"en":      "Todo marked done. ✅",
+		"es":      "Tarea marcada como completada. ✅",
+		"zh-hans": "待办标记为已完成。✅",
+	},
+	"content.todo.toggle.fail": {
+		"en":      "Failed to update todo: %s ❌",
+		"es":      "No se pudo actualizar la tarea: %s ❌",
+		"zh-hans": "更新待办失败: %s ❌",
+	},
+	"content.todo.toggle.open": {
+		"en":      "Todo marked open. ⏳",
+		"es":      "Tarea marcada como pendiente. ⏳",
+		"zh-hans": "待办标记为未完成。⏳",
+	},
+}
+
+func i18n(ctx context.Context, _ int64, key string) string {
+	lang := strings.ToLower(bot.LanguageFromContext(ctx))
+	if lang == "" {
+		lang = i18nDefault
+	}
+	if value := i18nLookup(key, lang); value != "" {
+		return value
+	}
+	if lang != i18nDefault {
+		if value := i18nLookup(key, i18nDefault); value != "" {
+			return value
+		}
+	}
+	return i18nFallback(key)
+}
+
+func i18nStatic(key string) string {
+	if value := i18nLookup(key, i18nDefault); value != "" {
+		return value
+	}
+	return i18nFallback(key)
+}
+
+func i18nLookup(key string, lang string) string {
+	entry, ok := i18nEntries[key]
+	if !ok {
+		return ""
+	}
+	return entry[lang]
+}
+
+func i18nFallback(key string) string {
+	entry, ok := i18nEntries[key]
+	if !ok {
+		return key
+	}
+	for _, value := range entry {
+		if value != "" {
+			return value
+		}
+	}
+	return key
+}
+
+var navbar = []bot.Button{{Label: fmt.Sprintf("%v", i18nStatic("content.nav.back")), CallbackData: bot.CallbackData("route:back")}, {Label: fmt.Sprintf("%v", i18nStatic("content.nav.home")), CallbackData: bot.CallbackData("route:/")}}
 
 func pagination[T any](columns int, rows int, total int, page int, items []T, castFunc func(item T) bot.Button, prevLabel string, nextLabel string) [][]bot.Button {
 	var grid [][]bot.Button
@@ -986,14 +1102,14 @@ func pagination[T any](columns int, rows int, total int, page int, items []T, ca
 	if page != 0 {
 		ctrlRow = append(ctrlRow, bot.Button{
 			Label:        prevLabel,
-			CallbackData: bot.CallbackData(fmt.Sprintf("/address?row=%d&column=%d&page=%d", rows, columns, page-1)),
+			CallbackData: bot.CallbackData(fmt.Sprintf("/?row=%d&column=%d&page=%d", rows, columns, page-1)),
 		})
 	}
 
 	if !isLastPage {
 		ctrlRow = append(ctrlRow, bot.Button{
 			Label:        nextLabel,
-			CallbackData: bot.CallbackData(fmt.Sprintf("/address?row=%d&column=%d&page=%d", rows, columns, page+1)),
+			CallbackData: bot.CallbackData(fmt.Sprintf("/?row=%d&column=%d&page=%d", rows, columns, page+1)),
 		})
 	}
 
@@ -1005,9 +1121,9 @@ func pagination[T any](columns int, rows int, total int, page int, items []T, ca
 }
 
 const (
-	defaultAddressColumns = 2
-	defaultAddressPage    = 0
-	defaultAddressRows    = 5
+	defaultRootColumns = 2
+	defaultRootPage    = 0
+	defaultRootRows    = 5
 )
 
 func parseOptionalIntQuery(url *url.URL, key string, defaultValue int) (int, error) {

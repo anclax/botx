@@ -10,6 +10,7 @@ import (
 
 	"github.com/anclax/botx/pkg/core/bot"
 	"github.com/anclax/botx/pkg/core/session"
+	"github.com/anclax/botx/samples/common"
 	"go.uber.org/zap"
 )
 
@@ -37,7 +38,11 @@ func (h *sampleCommandHandler) HandleCommandStart(ctx context.Context, chatID in
 }
 
 func main() {
-	token := "8271327448:AAGzW0yNTAI9Gye64h6ezimnLS7bScJYi4E"
+	token := strings.TrimSpace(os.Getenv("BOTX_TELEGRAM_TOKEN"))
+	if token == "" {
+		fmt.Fprintln(os.Stderr, "BOTX_TELEGRAM_TOKEN is required")
+		os.Exit(1)
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -66,13 +71,13 @@ func main() {
 		os.Exit(1)
 	}
 
-	store := NewTodoStore()
-	stateProvider := NewTodoStateProvider(store)
-	formValidator := &TodoFormValidator{}
+	store := common.NewTodoStore()
+	stateProvider := common.NewTodoStateProvider(store)
+	formValidator := &common.TodoFormValidator{}
 	defaultHandler := &sampleHandler{}
 	commandHandler := &sampleCommandHandler{}
 
-	Register(backend, sm, stateProvider, formValidator, defaultHandler, commandHandler)
+	common.Register(backend, sm, stateProvider, formValidator, defaultHandler, commandHandler)
 
 	logger.Info("todolist telegram bot started")
 	telegramBot.Start(ctx)

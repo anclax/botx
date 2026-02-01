@@ -316,7 +316,7 @@ form:
 
 ## 5. Generated File Structure (botx_gen.go)
 
-The generator writes a single Go file like `samples/common/botx_gen.go`. The file is organized into sections separated by comments. Each section maps back to parts of the YAML.
+The generator writes a single Go file like `samples/todo/botx_gen.go`. The file is organized into sections separated by comments. Each section maps back to parts of the YAML.
 
 ### 5.1 Schemas
 Source: `components.schemas` in YAML.

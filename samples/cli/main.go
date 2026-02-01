@@ -56,9 +56,9 @@ func main() {
 		os.Exit(1)
 	}
 
-	store := common.NewAddressStore()
-	stateProvider := common.NewSampleStateProvider(store)
-	formValidator := &common.SampleFormValidator{}
+	store := common.NewTodoStore()
+	stateProvider := common.NewTodoStateProvider(store)
+	formValidator := &common.TodoFormValidator{}
 	defaultHandler := &sampleHandler{cli: cliBot}
 	commandHandler := &sampleCommandHandler{cli: cliBot}
 

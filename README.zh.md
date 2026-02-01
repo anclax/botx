@@ -15,8 +15,8 @@
 ## 支持的平台
 
 - [x] Telegram 连接器
-- [ ] Slack 连接器
-- [ ] WhatsApp 连接器
+- [x] Slack 连接器
+- [x] WhatsApp 连接器
 - [ ] Botx TUI 连接器
 
 ## 编程语言
@@ -60,7 +60,7 @@ iwr -useb https://raw.githubusercontent.com/cloudcarver/botx/main/dev/install.ps
 
 ## 最小使用
 
-1) 编写 YAML 配置（参考 `samples/cli/botx.yaml`）。
+1) 编写 YAML 配置（参考 `samples/todo/botx.yaml`）。
 2) 生成 Go 代码：
 
 ```bash
@@ -135,7 +135,19 @@ go run ./samples/cli
 Telegram 示例（需要 bot token）：
 
 ```bash
-BOTX_TELEGRAM_TOKEN=... go run ./samples/telegram
+BOTX_TELEGRAM_TOKEN=... go run ./samples/todolist
+```
+
+Slack 示例（需要 bot token 与 signing secret）：
+
+```bash
+BOTX_SLACK_TOKEN=... BOTX_SLACK_SIGNING_SECRET=... go run ./samples/slack
+```
+
+WhatsApp 示例（需要 Cloud API token 与 phone number ID）：
+
+```bash
+BOTX_WHATSAPP_TOKEN=... BOTX_WHATSAPP_PHONE_NUMBER_ID=... BOTX_WHATSAPP_VERIFY_TOKEN=... go run ./samples/whatsapp
 ```
 
 ## 测试
@@ -150,13 +162,16 @@ go test ./samples/cli
 
 - `doc/design/zh.md`：设计思路与 YAML 示例。
 - `pkg/codegen`：YAML 解析器与代码生成器。
-- `samples/common/botx_gen.go`：示例使用的生成处理器。
+- `samples/todo/botx_gen.go`：待办示例共用的生成处理器。
+- `samples/todo`：样例共用的待办规范与状态实现。
 - `pkg/core/bot`：Bot 抽象与后端（`bot_telegram.go`、`bot_cli.go`）。
 - `samples/cli/frontend`：用于交互测试的 CLI 前端。
 - `pkg/core/session`：会话接口与内存实现。
 - `cmd/botx`：生成器 CLI。
-- `samples/cli`：端到端 CLI 示例 + YAML 配置。
-- `samples/telegram`：Telegram 示例。
+- `samples/cli`：端到端 CLI 待办示例。
+- `samples/todolist`：Telegram 待办示例。
+- `samples/slack`：Slack 待办示例。
+- `samples/whatsapp`：WhatsApp 待办示例。
 
 ## 备注
 
@@ -197,5 +212,5 @@ go test ./samples/cli
 
 ## 备注
 
-- `samples/common/botx_gen.go` 为演示/测试用途纳入版本控制。
+- `samples/todo/botx_gen.go` 为演示/测试用途纳入版本控制。
 - CLI 后端用于快速迭代，再接入生产消息后端。

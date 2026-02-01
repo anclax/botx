@@ -1,0 +1,121 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"os/signal"
+	"strings"
+	"syscall"
+
+	"github.com/anclax/botx/pkg/core/bot"
+	"github.com/anclax/botx/pkg/core/session"
+	"github.com/anclax/botx/samples/common"
+)
+
+type sampleHandler struct{}
+
+func (h *sampleHandler) HandleTextMessage(ctx context.Context, data string, chatID int64, b *bot.Bot) error {
+	if strings.HasPrefix(data, "/") {
+		return b.Route(ctx, chatID, data)
+	}
+	return b.SendMessage(ctx, chatID, &bot.Message{Text: "Type /start or select a button."})
+}
+
+func (h *sampleHandler) HandleCallbackData(ctx context.Context, _ string, chatID int64, b *bot.Bot) error {
+	return b.SendMessage(ctx, chatID, &bot.Message{Text: "Unknown action."})
+}
+
+func (h *sampleHandler) HandleError(_ context.Context, _ error, _ int64, _ *bot.Bot) error {
+	return nil
+}
+
+type sampleCommandHandler struct{}
+
+func (h *sampleCommandHandler) HandleCommandStart(ctx context.Context, chatID int64, b *bot.Bot) error {
+	return b.Route(ctx, chatID, "/")
+}
+
+func main() {
+	token := strings.TrimSpace(os.Getenv("BOTX_SLACK_TOKEN"))
+	signingSecret := strings.TrimSpace(os.Getenv("BOTX_SLACK_SIGNING_SECRET"))
+	if token == "" || signingSecret == "" {
+		fmt.Fprintln(os.Stderr, "BOTX_SLACK_TOKEN and BOTX_SLACK_SIGNING_SECRET are required")
+		os.Exit(1)
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	sm, err := session.NewMemorySessionManager()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+
+	slackBot, err := bot.NewSlackBot(token, signingSecret, sm)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+
+	store := common.NewTodoStore()
+	stateProvider := common.NewTodoStateProvider(store)
+	formValidator := &common.TodoFormValidator{}
+	defaultHandler := &sampleHandler{}
+	commandHandler := &sampleCommandHandler{}
+
+	common.Register(slackBot, sm, stateProvider, formValidator, defaultHandler, commandHandler)
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("/slack/events", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			w.WriteHeader(http.StatusMethodNotAllowed)
+			return
+		}
+		body, err := io.ReadAll(r.Body)
+		if err != nil {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		if err := slackBot.VerifySignature(body, r.Header.Get("X-Slack-Request-Timestamp"), r.Header.Get("X-Slack-Signature")); err != nil {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		challenge, err := slackBot.HandleWebhook(r.Context(), body, r.Header.Get("Content-Type"))
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
+		if challenge != "" {
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(challenge))
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+	})
+
+	port := strings.TrimSpace(os.Getenv("PORT"))
+	if port == "" {
+		port = "8080"
+	}
+
+	server := &http.Server{
+		Addr:    ":" + port,
+		Handler: mux,
+	}
+
+	go func() {
+		<-ctx.Done()
+		_ = server.Shutdown(context.Background())
+	}()
+
+	fmt.Printf("slack bot listening on :%s\n", port)
+	if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}

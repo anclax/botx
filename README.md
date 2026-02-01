@@ -15,8 +15,8 @@ One YAML spec powers Telegram, CLI, and any backend that implements the connecto
 ## Supported Platforms
 
 - [x] Telegram connector
-- [ ] Slack connector
-- [ ] WhatsApp connector
+- [x] Slack connector
+- [x] WhatsApp connector
 - [ ] Botx TUI connector
 
 ## Programming Languages
@@ -60,7 +60,7 @@ Install a specific version by setting `BOTX_VERSION` (macOS/Linux) or `-Version`
 
 ## Minimal usage
 
-1) Write a YAML config (see `samples/cli/botx.yaml` for reference).
+1) Write a YAML config (see `samples/todo/botx.yaml` for reference).
 2) Generate Go code:
 
 ```bash
@@ -135,7 +135,19 @@ Then type `/start` to begin.
 Telegram sample (requires a bot token):
 
 ```bash
-BOTX_TELEGRAM_TOKEN=... go run ./samples/telegram
+BOTX_TELEGRAM_TOKEN=... go run ./samples/todolist
+```
+
+Slack sample (requires a bot token and signing secret):
+
+```bash
+BOTX_SLACK_TOKEN=... BOTX_SLACK_SIGNING_SECRET=... go run ./samples/slack
+```
+
+WhatsApp sample (requires Cloud API token + phone number ID):
+
+```bash
+BOTX_WHATSAPP_TOKEN=... BOTX_WHATSAPP_PHONE_NUMBER_ID=... BOTX_WHATSAPP_VERIFY_TOKEN=... go run ./samples/whatsapp
 ```
 
 ## Tests
@@ -150,13 +162,16 @@ go test ./samples/cli
 
 - `doc/design/zh.md`: Design rationale and YAML examples.
 - `pkg/codegen`: YAML parser + code generator.
-- `samples/common/botx_gen.go`: Generated bot handlers used by the samples.
+- `samples/todo/botx_gen.go`: Generated bot handlers used by the todo samples.
+- `samples/todo`: Shared todo spec + state/store for samples.
 - `pkg/core/bot`: Bot abstraction and backends (`bot_telegram.go`, `bot_cli.go`).
 - `samples/cli/frontend`: Sample CLI frontend for interactive testing.
 - `pkg/core/session`: Session interfaces and in-memory implementation.
 - `cmd/botx`: Generator CLI.
-- `samples/cli`: End-to-end CLI sample + YAML config.
-- `samples/telegram`: Telegram sample.
+- `samples/cli`: End-to-end CLI todo sample.
+- `samples/todolist`: Telegram todo sample.
+- `samples/slack`: Slack todo sample.
+- `samples/whatsapp`: WhatsApp todo sample.
 
 ## Notes
 
@@ -197,5 +212,5 @@ go test ./samples/cli
 
 ## Notes
 
-- `samples/common/botx_gen.go` is checked in for demo/testing.
+- `samples/todo/botx_gen.go` is checked in for demo/testing.
 - The CLI backend is intended for quick iteration before wiring a production messaging backend.

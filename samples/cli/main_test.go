@@ -24,18 +24,11 @@ func TestCLISampleFlow(t *testing.T) {
 	input := strings.NewReader(strings.Join([]string{
 		"/start",
 		"1",
-		"1",
-		"T1234 note",
-		"/address",
-		"1",
-		"3",
-		"home",
-		"1",
-		"4",
-		"T5678",
-		"1",
-		"2",
-		"1",
+		"Buy milk",
+		"/start",
+		"route:/todo/1/toggle",
+		"route:/todo/1/delete",
+		"/start",
 		"",
 	}, "\n"))
 	var output bytes.Buffer
@@ -45,9 +38,9 @@ func TestCLISampleFlow(t *testing.T) {
 		t.Fatalf("cli bot: %v", err)
 	}
 
-	store := common.NewAddressStore()
-	stateProvider := common.NewSampleStateProvider(store)
-	formValidator := &common.SampleFormValidator{}
+	store := common.NewTodoStore()
+	stateProvider := common.NewTodoStateProvider(store)
+	formValidator := &common.TodoFormValidator{}
 	defaultHandler := &sampleHandler{cli: cliBot}
 	commandHandler := &sampleCommandHandler{cli: cliBot}
 
@@ -70,25 +63,19 @@ func TestCLISampleFlow(t *testing.T) {
 	}
 
 	log := output.String()
-	if !strings.Contains(log, "欢迎使用地址管理机器人") {
-		t.Fatalf("expected root page output, got: %s", log)
-	}
-	if !strings.Contains(log, "暂无地址，请添加地址") {
+	if !strings.Contains(log, "No todos yet. Add one below. ✨") {
 		t.Fatalf("expected empty list output, got: %s", log)
 	}
-	if !strings.Contains(log, "地址添加成功") {
+	if !strings.Contains(log, "Todo added. Use the buttons to go back. ✅") {
 		t.Fatalf("expected add success output, got: %s", log)
 	}
-	if !strings.Contains(log, "地址修改成功") {
-		t.Fatalf("expected edit success output, got: %s", log)
+	if !strings.Contains(log, "1. [ ] <code>Buy milk</code>") {
+		t.Fatalf("expected todo list output, got: %s", log)
 	}
-	if !strings.Contains(log, "地址删除成功") {
-		t.Fatalf("expected delete success output, got: %s", log)
+	if !strings.Contains(log, "Todo marked done. ✅") {
+		t.Fatalf("expected toggle output, got: %s", log)
 	}
-	if !strings.Contains(log, "地址: T5678") {
-		t.Fatalf("expected updated address in output, got: %s", log)
-	}
-	if !strings.Contains(log, "备注: home") {
-		t.Fatalf("expected updated name in output, got: %s", log)
+	if !strings.Contains(log, "Todo deleted. 🧹") {
+		t.Fatalf("expected delete output, got: %s", log)
 	}
 }
